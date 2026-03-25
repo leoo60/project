@@ -1,0 +1,47 @@
+import sounddevice as sd #مكتبة لقراءة الصوت من الميكروفون وإرسال الصوت مباشرة للبايثون.
+import numpy as np #مكتبة للتعامل مع الأرقام والمصفوفات، هنا هتحول الصوت لمصفوفة رقمية.
+import wave #مكتبة مدمجة في بايثون لحفظ الصوت في صيغة WAV
+import time # لاستخدام التوقيت في تسمية الملفات بالوقت الحالي
+from pathlib import Path #  عشان يعمل ملف ال recordings لو مش موجود ويحفظ فيه التسجيلات
+
+# -------------------------
+# Parameters
+# -------------------------
+SAMPLE_RATE = 16000   # معدل العينة 16 كيلو هرتز، يعني بنسجل الصوت 16000 مرة في الثانية، ده كفاية لتسجيل الكلام بجودة جيدة.
+DURATION = 10  # تسجيل 10 ثواني بعد التشغيل 
+OUTPUT_DIR = Path("recordings") # تعريف مجلد باسم recordings لحفظ الملفات
+OUTPUT_DIR.mkdir(exist_ok=True) # لو المجلد مش موجود، ينشئه، ولو موجود ما يعملش حاجة
+
+# -------------------------
+# Save WAV
+# -------------------------
+def save_wav(filename, audio_array, sample_rate=SAMPLE_RATE): # دالة لحفظ الصوت في ملف WAV
+    audio_int16 = np.int16(audio_array * 32767) # تحويل الصوت من float32 (بين -1 و 1) إلى int16 (بين -32768 و 32767) عشان صيغة WAV بتحتاج أعداد صحيحة
+    with wave.open(str(filename), 'w') as wf:# فتح ملف WAV للكتابة
+        wf.setnchannels(1)# الصوت أحادي القناة (mono)
+        wf.setsampwidth(2)  # 16-bit # كل عينة بتاخد 2 بايت
+        wf.setframerate(sample_rate) # تعيين معدل العينة
+        wf.writeframes(audio_int16.tobytes()) # كتابة البيانات الصوتية في الملف بعد تحويلها إلى بايت
+
+# -------------------------
+# Record Audio
+# -------------------------
+def record_10sec(): # دالة لتسجيل الصوت لمدة 10 ثواني
+    print(f"Recording {DURATION} seconds...") # طباعة رسالة للمستخدم تفيد بأنه جاري التسجيل      
+    audio = sd.rec(int(SAMPLE_RATE * DURATION), # عدد العينات = معدل العينة * مدة التسجيل
+                   samplerate=SAMPLE_RATE,# تعيين معدل العينة
+                   channels=1,# الصوت أحادي القناة (mono)
+                   dtype='float32')# نوع البيانات هو float32، يعني الأعداد بين -1 و 1
+    sd.wait() # الانتظار حتى ينتهي التسجيل قبل المتابعة
+    audio = audio.flatten() # تحويل المصفوفة ثنائية الأبعاد (عدد العينات × عدد القنوات) إلى مصفوفة أحادية الأبعاد (عدد العينات فقط) عشان الصوت أحادي القناة
+    
+    timestamp = time.strftime("%Y%m%d_%H%M%S") # الحصول على الوقت الحالي بتنسيق YYYYMMDD_HHMMSS لاستخدامه في تسمية الملف
+    filename = OUTPUT_DIR / f"recording_{timestamp}.wav" # إنشاء اسم الملف باستخدام المجلد واسم الملف مع الطابع الزمني  
+    save_wav(filename, audio, SAMPLE_RATE) # حفظ الصوت في ملف WAV باستخدام الدالة save_wav
+    print(f"Saved recording: {filename}") # طباعة رسالة تفيد بأنه تم حفظ التسجيل مع اسم الملف
+
+# -------------------------
+# Run
+# -------------------------
+if __name__ == "__main__": # إذا تم تشغيل هذا الملف مباشرة (وليس استيراده كـ module)، سيتم تنفيذ الكود التالي
+    record_10sec() # استدعاء دالة تسجيل الصوت لمدة 10 ثواني
